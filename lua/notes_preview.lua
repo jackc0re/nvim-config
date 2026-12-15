@@ -1,11 +1,11 @@
 -- Open the current note as a web page, for comfortable reading.
--- pandoc turns it into one self-contained HTML file (images included) in
--- Neovim's cache folder, never in the vault, so sync doesn't pick it up.
+-- Neovim serves the pages itself, to this computer only, and pandoc makes each
+-- one when it's asked for. So links between notes work, and refreshing a page
+-- shows the latest text. The pages are gone once Neovim is closed.
 -- Look: preview/template.html. Obsidian syntax: preview/filter.lua.
 local M = {}
 
 local dir = vim.fn.stdpath("config") .. "/preview"
-local out_dir = vim.fn.stdpath("cache") .. "/notes-preview"
 
 -- Plain CommonMark plus what Obsidian supports
 local format = "commonmark_x+wikilinks_title_after_pipe+autolink_bare_uris"
@@ -44,49 +44,90 @@ local function prepare(lines)
 	return out
 end
 
--- Obsidian finds images by name anywhere in the vault, pandoc needs their path
-local function find_images(lines, note_dir, vault)
-	local found = vim.empty_dict()
-	for _, line in ipairs(lines) do
-		for target in line:gmatch("!%[%[([^%]|#]+)") do
-			if not found[target] and target:find("%.%w+$") then
-				for _, base in ipairs({ note_dir, vault, vault .. "/99.System/Attachments" }) do
-					if vim.uv.fs_stat(base .. "/" .. target) then
-						found[target] = base .. "/" .. target
-						break
-					end
-				end
-				found[target] = found[target]
-					or vim.fs.find(vim.fs.basename(target), { path = vault, type = "file" })[1]
-			end
+-- Every file in the vault by lower-case name and by path, since links use either
+local function index(vault)
+	local files = {}
+	local list = vim.system({ "rg", "--files", "--sort=path" }, { cwd = vault, text = true }):wait().stdout or ""
+	for path in list:gmatch("[^\n]+") do
+		local lower = vim.fn.tolower(path)
+		files[lower] = { path }
+		local name = vim.fs.basename(lower)
+		if name ~= lower then
+			files[name] = files[name] or {}
+			table.insert(files[name], path)
 		end
 	end
-	return found
+	return files
 end
 
-local function open(file)
-	if vim.fn.has("wsl") == 0 then
-		return vim.ui.open(file)
+-- Resolve a link the way Obsidian does: full path, else by name, nearest first
+local function resolve(files, target, folder)
+	target = vim.fn.tolower(target)
+	local found = files[vim.fs.normalize(vim.fn.tolower(folder) .. "/" .. target)] or files[target]
+	if not found then -- [[Folder/Note]] may leave out the folders above it
+		for _, path in ipairs(files[vim.fs.basename(target)] or {}) do
+			if vim.endswith(vim.fn.tolower(path), "/" .. target) then
+				return path
+			end
+		end
+		return
 	end
-	local path = vim.trim(vim.fn.system({ "/bin/wslpath", "-w", file }))
-	vim.system({ "explorer.exe", path }) -- its exit code is always 1, even when it works
+	for _, path in ipairs(found) do
+		if vim.fs.dirname(path) == folder then
+			return path
+		end
+	end
+	return found[1]
 end
 
----@param opts? { open?: boolean, done?: fun(file: string) }
-function M.preview(opts)
-	opts = opts or {}
-	local name = vim.api.nvim_buf_get_name(0)
-	if vim.bo.filetype ~= "markdown" or name == "" then
-		return vim.notify("Open a note first", vim.log.levels.WARN)
+-- What the links and images in a note point to, for the filter
+local function find_targets(lines, vault, note)
+	local images, links = vim.empty_dict(), vim.empty_dict()
+	local files, folder = index(vault), vim.fs.dirname(note)
+	for _, line in ipairs(lines) do
+		for target in line:gmatch("%[%[([^%]|#]+)") do
+			target = target:gsub("\\$", "") -- "\|" inside tables
+			local path = resolve(files, target .. ".md", folder)
+			if path then
+				links[target] = path
+			else
+				path = resolve(files, target, folder)
+				if path and path:sub(-3) == ".md" then
+					links[target] = path
+				elseif path then
+					images[target] = vault .. "/" .. path
+				end
+			end
+		end
+		for target in line:gmatch("%]%(<?([^)>#]+%.md)") do -- [text](Note.md)
+			links[target] = resolve(files, vim.uri_decode(target), folder)
+		end
 	end
-	local note_dir = vim.fs.dirname(name)
-	local vault = vim.fs.root(0, ".obsidian") or note_dir
-	local title = vim.fn.fnamemodify(name, ":t:r")
-	local lines = prepare(vim.api.nvim_buf_get_lines(0, 0, -1, false)) -- includes unsaved edits
-	vim.fn.mkdir(out_dir, "p", tonumber("700", 8))
-	-- One page per note; the short hash separates notes that share a name
-	local file = ("%s/%s-%s.html"):format(out_dir, title:gsub("[^%w%-_]+", "_"), vim.fn.sha256(name):sub(1, 8))
+	return images, links
+end
 
+local function encode(path)
+	return (vim.uri_encode(path, "rfc2396"):gsub("%%2[fF]", "/"))
+end
+
+---@param done fun(html?: string, err?: string)
+local function render(vault, note, token, done)
+	local file = vault .. "/" .. note
+	-- Prefer what's open in Neovim, it may have unsaved edits
+	local lines
+	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+		if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) == file then
+			lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+		end
+	end
+	lines = lines or vim.split((table.concat(vim.fn.readfile(file), "\n"):gsub("\r", "")), "\n")
+	lines = prepare(lines)
+	local images, links = find_targets(lines, vault, note)
+	for target, path in pairs(links) do
+		links[target] = ("/%s/%s"):format(token, encode(path))
+	end
+
+	local title = vim.fn.fnamemodify(note, ":t:r")
 	local cmd = vim.fn.executable("pandoc") == 1 and { "pandoc" }
 		or { "nix", "shell", "nixpkgs#pandoc", "-c", "pandoc" }
 	vim.list_extend(cmd, {
@@ -99,27 +140,138 @@ function M.preview(opts)
 		"--toc-depth=3",
 		"--template=" .. dir .. "/template.html",
 		"--lua-filter=" .. dir .. "/filter.lua",
-		"--resource-path=" .. table.concat({ dir, note_dir, vault }, ":"),
+		"--resource-path=" .. table.concat({ dir, vim.fs.dirname(file), vault }, ":"),
 		"--metadata=pagetitle:" .. title,
-		"--output=" .. file,
 	})
 	vim.system(cmd, {
 		stdin = table.concat(lines, "\n"),
-		text = true,
-		env = { NOTE_TITLE = title, NOTE_IMAGES = vim.json.encode(find_images(lines, note_dir, vault)) },
+		env = { NOTE_TITLE = title, NOTE_IMAGES = vim.json.encode(images), NOTE_LINKS = vim.json.encode(links) },
 	}, function(result)
-		vim.schedule(function()
-			if result.code ~= 0 then
-				return vim.notify("Preview failed:\n" .. vim.trim(result.stderr), vim.log.levels.ERROR)
-			end
-			if opts.open ~= false then
-				open(file)
-			end
-			if opts.done then
-				opts.done(file)
+		if result.code == 0 then
+			done(result.stdout)
+		else
+			done(nil, vim.trim(result.stderr))
+		end
+	end)
+end
+
+-- Server ----------------------------------------------------------------------
+
+local server ---@type { port: integer, token: string, handle: uv.uv_tcp_t, vaults: table<string, string> }?
+
+local function respond(client, status, body, kind)
+	client:write(table.concat({
+		"HTTP/1.1 " .. status,
+		"Content-Type: " .. (kind or "text/plain") .. "; charset=utf-8",
+		"Content-Length: " .. #body,
+		"Cache-Control: no-store",
+		"Referrer-Policy: no-referrer",
+		"X-Content-Type-Options: nosniff",
+		"X-Frame-Options: DENY",
+		"Connection: close",
+		"",
+		body,
+	}, "\r\n"), function()
+		if not client:is_closing() then
+			client:close()
+		end
+	end)
+end
+
+local function handle(client, request)
+	local path = request:match("^GET (%S+) HTTP/1")
+	local host = request:match("\r\n[Hh]ost: ([^\r\n]+)")
+	-- The random token keeps other programs and web pages from reading notes
+	local token, vault_id, note = (path or ""):match("^/(%x+)%-(%d+)/([^?#]+)")
+	if host ~= "localhost:" .. server.port or token ~= server.token then
+		return respond(client, "404 Not Found", "Not found")
+	end
+	vim.schedule(function()
+		local vault = server.vaults[tonumber(vault_id)]
+		note = vim.uri_decode(note)
+		local file = vault and vim.uv.fs_realpath(vault .. "/" .. note)
+		-- Only notes, and only from inside the vault
+		if not file or file:sub(-3) ~= ".md" or not vim.startswith(file, vim.uv.fs_realpath(vault) .. "/") then
+			return respond(client, "404 Not Found", "This note doesn't exist any more")
+		end
+		local ok, err = pcall(render, vault, note, server.token .. "-" .. vault_id, function(html, problem)
+			if html then
+				respond(client, "200 OK", html, "text/html")
+			else
+				respond(client, "500 Internal Server Error", "The preview failed:\n" .. problem)
 			end
 		end)
+		if not ok then
+			respond(client, "500 Internal Server Error", "The preview failed:\n" .. err)
+		end
 	end)
+end
+
+local function start()
+	if server then
+		return
+	end
+	local tcp = assert(vim.uv.new_tcp())
+	assert(tcp:bind("127.0.0.1", 0)) -- any free port, this computer only
+	server = {
+		handle = tcp,
+		port = tcp:getsockname().port,
+		token = vim.uv.random(16):gsub(".", function(c)
+			return ("%02x"):format(c:byte())
+		end),
+		vaults = {},
+	}
+	assert(tcp:listen(16, function(err)
+		if err then
+			return
+		end
+		local client, request = assert(vim.uv.new_tcp()), ""
+		tcp:accept(client)
+		client:read_start(function(read_err, data)
+			request = request .. (data or "")
+			if read_err or not data or #request > 16384 then
+				if not client:is_closing() then
+					client:close()
+				end
+			elseif request:find("\r\n\r\n", 1, true) then
+				client:read_stop()
+				handle(client, request)
+			end
+		end)
+	end))
+end
+
+-- The address of the current note's page
+---@return string? url
+function M.url()
+	local name = vim.api.nvim_buf_get_name(0)
+	if name:sub(-3) ~= ".md" or not vim.uv.fs_stat(name) then
+		return
+	end
+	start()
+	local vault = vim.fs.root(0, ".obsidian") or vim.fs.dirname(name) -- other Markdown files work too
+	local id
+	for i, known in ipairs(server.vaults) do
+		id = known == vault and i or id
+	end
+	if not id then
+		id = #server.vaults + 1
+		server.vaults[id] = vault
+	end
+	return ("http://localhost:%d/%s-%d/%s"):format(
+		server.port, server.token, id, encode(name:sub(#vault + 2)))
+end
+
+function M.preview()
+	local url = M.url()
+	if not url then
+		return vim.notify("Open a saved note first", vim.log.levels.WARN)
+	end
+	if vim.fn.has("wsl") == 1 then
+		vim.system({ "explorer.exe", url }) -- its exit code is always 1, even when it works
+	else
+		vim.ui.open(url)
+	end
 end
 
 return M

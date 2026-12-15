@@ -1,6 +1,6 @@
 -- Extra note actions on top of obsidian.nvim: follow links with a way back,
 -- move a note to another folder, insert a template into an existing note,
--- tick tasks with a done date, add tasks to today's note from anywhere.
+-- paste pictures. Tasks and quick capture are in lua/notes_tasks.lua.
 -- Keys are set in lua/plugins/obsidian.lua.
 local M = {}
 
@@ -196,165 +196,52 @@ function M.insert_template()
 	})
 end
 
--- Tasks -------------------------------------------------------------------------
+-- Images ------------------------------------------------------------------------
 
--- Toggle the checkbox on this line. Like the app's Tasks plugin, finishing a
--- task adds " ✅ 2026-12-15" and reopening it removes that again.
-function M.toggle()
-	require("obsidian.actions").toggle_checkbox()
-	local line = vim.api.nvim_get_current_line()
-	local done = line:match("^%s*[-*+] %[x%]") or line:match("^%s*%d+[.)] %[x%]")
-	local new = line
-	if done and not line:find("✅", 1, true) then
-		local text, block_id = line:match("^(.-)(%s%^[%w-]+)%s*$") -- a ^block-id stays last
-		new = vim.trim((text or line):gsub("^%s+", "")) .. " ✅ " .. os.date("%Y-%m-%d") .. (block_id or "")
-		new = line:match("^%s*") .. new
-	elseif not done then
-		new = line:gsub("%s*✅ %d%d%d%d%-%d%d%-%d%d", "")
+-- Save the picture on the Windows clipboard to the attachments folder and link
+-- it at the cursor, named the way the app does it.
+function M.paste_image()
+	if not in_note() then
+		return
 	end
-	if new ~= line then
-		vim.api.nvim_set_current_line(new)
-	end
-end
+	local name = os.date("Pasted image %Y%m%d%H%M%S.png")
+	local dir = root() .. "/99.System/Attachments"
+	vim.fn.mkdir(dir, "p")
+	local windows_path = vim.trim(vim.fn.system({ "/bin/wslpath", "-w", dir })) .. "\\" .. name
+	local script = ([[
+		$ErrorActionPreference = "Stop"
+		Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+		$image = [Windows.Forms.Clipboard]::GetImage()
+		if ($null -eq $image) { exit 3 }
+		$image.Save('%s', [System.Drawing.Imaging.ImageFormat]::Png)
+	]]):format((windows_path:gsub("'", "''")))
 
--- Put a task at the end of a section, or add the section if it's missing.
----@param lines string[]
----@return integer start, integer stop, string[] replacement (for nvim_buf_set_lines)
-local function place_task(lines, section, task)
-	local last
-	for i, line in ipairs(lines) do
-		if last then
-			if line:find("^#+%s") or line:find("^%-%-%-+%s*$") then
-				break
-			elseif line:find("%S") then
-				last = i
-			end
-		elseif vim.trim(line) == "## " .. section then
-			last = i
+	-- Starting PowerShell takes a second or two; remember the spot meanwhile
+	local buf, ns = vim.api.nvim_get_current_buf(), vim.api.nvim_create_namespace("notes_paste")
+	local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+	local mark = vim.api.nvim_buf_set_extmark(buf, ns, row, 0, {})
+	vim.system({
+		"/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+		"-NoProfile", "-STA", "-Command", script,
+	}, { text = true }, vim.schedule_wrap(function(result)
+		if result.code == 3 then
+			return vim.notify("No picture on the clipboard. Take a screenshot first (Win+Shift+S)", vim.log.levels.WARN)
+		elseif result.code ~= 0 or not vim.uv.fs_stat(dir .. "/" .. name) then
+			return vim.notify("Pasting the picture failed:\n" .. vim.trim(result.stderr), vim.log.levels.ERROR)
+		elseif not vim.api.nvim_buf_is_valid(buf) then
+			return vim.notify("Saved as " .. name .. ", but the note was closed before it could be linked")
 		end
-	end
-	if not last then
-		return #lines, #lines, { "", "## " .. section, task }
-	elseif lines[last]:find("^%- %[ %]%s*$") then
-		return last - 1, last, { task } -- fill the template's empty checkbox
-	end
-	return last, last, { task }
-end
-
----@param section string heading in the daily note
-function M.capture(section)
-	vim.ui.input({ prompt = "Add to " .. section }, function(text)
-		text = vim.trim(text or "")
-		if text == "" then
-			return
+		row = vim.api.nvim_buf_get_extmark_by_id(buf, ns, mark, {})[1]
+		vim.api.nvim_buf_del_extmark(buf, ns, mark)
+		local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+		local link = ("![[%s]]"):format(name)
+		if line:find("%S") and not line:find("^%s*[-*+]%s*$") then
+			vim.api.nvim_buf_set_lines(buf, row + 1, row + 1, false, { link })
+		else -- an empty line or bullet
+			vim.api.nvim_buf_set_lines(buf, row, row + 1, false, { (line:match("^%s*[-*+]") or "") .. (line:find("%S") and " " or "") .. link })
 		end
-		local note = require("obsidian.daily").today()
-		if not note:exists() then
-			note:write()
-		end
-		local path = tostring(note.path)
-		local open = vim.fn.bufloaded(path) == 1
-		local buf = vim.fn.bufadd(path)
-		vim.fn.bufload(buf)
-		if open then
-			vim.cmd.checktime(buf) -- pick up changes that sync made meanwhile
-		end
-		local unsaved = vim.bo[buf].modified
-		local start, stop, new = place_task(vim.api.nvim_buf_get_lines(buf, 0, -1, false), section, "- [ ] " .. text)
-		vim.api.nvim_buf_set_lines(buf, start, stop, false, new)
-		if unsaved then
-			return vim.notify("Added to " .. section .. ". Today's note has unsaved changes, so save it yourself")
-		end
-		vim.api.nvim_buf_call(buf, function()
-			vim.cmd("silent write")
-		end)
-		if not open then
-			vim.api.nvim_buf_delete(buf, {})
-		end
-		vim.notify("Added to " .. section)
-	end)
-end
-
-local function tasks_in(file)
-	local tasks, number = {}, 0
-	for line in io.lines(file) do
-		number = number + 1
-		local mark, text = line:match("^%s*[-*+] %[(.)%] (.*%S)")
-		if mark then
-			local key = text:gsub("%s*✅ %d%d%d%d%-%d%d%-%d%d", ""):gsub("[%[%]]", ""):lower()
-			tasks[#tasks + 1] = { file = file, line = number, text = text, open = mark == " ", key = vim.trim(key) }
-		end
-	end
-	return tasks
-end
-
--- Unfinished tasks from the daily notes, newest first. Tasks get carried over
--- from day to day, so each one is listed once, as it stands in its latest note:
--- if it's ticked there, the older unticked copies don't count.
-local function daily_tasks(journal)
-	local files = vim.fs.find(function(name)
-		return name:match("^%d%d%d%d%-%d%d%-%d%d%.md$") ~= nil
-	end, { path = journal, type = "file", limit = math.huge })
-	table.sort(files, function(a, b)
-		return vim.fs.basename(a) > vim.fs.basename(b)
-	end)
-	local seen, out = {}, {}
-	for _, file in ipairs(files) do
-		local today = {}
-		for _, task in ipairs(tasks_in(file)) do
-			if not seen[task.key] and task.open and not today[task.key] then
-				out[#out + 1] = task
-				task.label = vim.fs.basename(file):sub(1, 10)
-				today[task.key] = true
-			end
-			today[task.key] = today[task.key] or false
-		end
-		for key in pairs(today) do
-			seen[key] = true
-		end
-	end
-	return out
-end
-
--- Pick from unfinished tasks and jump to the one chosen
----@param everywhere? boolean all notes instead of just the daily ones
-function M.tasks(everywhere)
-	local vault = tostring(Obsidian.dir)
-	local tasks = daily_tasks(vault .. "/04.Journal")
-	if everywhere then
-		-- Run inside the vault: the folders to skip are relative to it
-		local found = vim.system({
-			"rg", "--files-with-matches", "--sort=path", "-g", "*.md",
-			"-g", "!04.Journal/**", "-g", "!98.Agent/backups/**", "-g", "!99.System/**",
-			[[^\s*[-*+] \[ \] \S]], ".",
-		}, { cwd = vault, text = true }):wait()
-		for file in found.stdout:gmatch("[^\n]+") do
-			file = vim.fs.normalize(vault .. "/" .. file)
-			for _, task in ipairs(tasks_in(file)) do
-				if task.open then
-					task.label = vim.fn.fnamemodify(file, ":t:r")
-					tasks[#tasks + 1] = task
-				end
-			end
-		end
-	end
-	if #tasks == 0 then
-		return vim.notify("No unfinished tasks")
-	end
-	local utils, actions = require("fzf-lua").utils, require("fzf-lua.actions")
-	require("fzf-lua").fzf_exec(vim.tbl_map(function(task)
-		-- The part before the tab is for jumping and isn't shown
-		return ("%s:%d:1:\t%s  %s"):format(task.file, task.line, utils.ansi_codes.yellow(task.label), task.text)
-	end, tasks), {
-		prompt = "> ",
-		previewer = "builtin",
-		actions = { enter = actions.file_edit },
-		fzf_opts = { ["--delimiter"] = "\t", ["--with-nth"] = "2", ["--no-multi"] = true },
-		winopts = {
-			title = everywhere and " Unfinished tasks: all notes " or " Unfinished tasks: daily notes ",
-			preview = { layout = "vertical", vertical = "down:40%" },
-		},
-	})
+		vim.notify("Saved " .. name)
+	end))
 end
 
 -- Buffer-local keys, called for every vault note ----------------------------------
@@ -365,7 +252,7 @@ function M.attach(buf)
 			return "<cmd>lua require('notes').follow()<cr>"
 		end
 		local action = require("obsidian.actions").smart_action()
-		return action:find("toggle_checkbox") and "<cmd>lua require('notes').toggle()<cr>" or action
+		return action:find("toggle_checkbox") and "<cmd>lua require('notes_tasks').toggle()<cr>" or action
 	end, { buffer = buf, expr = true, desc = "Obsidian: follow link / toggle checkbox" })
 	vim.keymap.set("n", "<BS>", M.back, { buffer = buf, desc = "Obsidian: back to previous note" })
 end

@@ -1,5 +1,6 @@
 -- pandoc filter: Obsidian's own syntax -> HTML. Used by lua/notes_preview.lua.
 local images = pandoc.json.decode(os.getenv("NOTE_IMAGES") or "{}", false)
+local links = pandoc.json.decode(os.getenv("NOTE_LINKS") or "{}", false) -- link target -> page
 local note_title = os.getenv("NOTE_TITLE") or ""
 
 -- Notes can hold HTML clipped from the web: keep harmless tags, drop the rest
@@ -147,7 +148,8 @@ return {
 	{ RawInline = function(el) return clean(el.text, pandoc.RawInline) end,
 	  RawBlock = function(el) return clean(el.text, pandoc.RawBlock) end,
 	  Image = function(el)
-		if is_remote(el.src) then
+		-- "/logo.svg" in a clipped page meant that website, not this computer
+		if is_remote(el.src) or el.src:match("^/") or el.src:match("^file:") then
 			el.attributes["external"] = "1"
 		end
 		return el
@@ -183,11 +185,25 @@ return {
 			-- Links to a heading in this same note work; other notes have no page
 			local ids = {}
 			doc:walk({ Header = function(el) ids[pandoc.utils.stringify(el.content):lower()] = el.identifier end })
-			doc = doc:walk({ Span = function(el)
+			doc = doc:walk({ Link = function(el) -- [text](Note.md)
+				local target, anchor = el.target:match("^([^#]+)(#?.*)$")
+				if target and links[target] then
+					return pandoc.Link(el.content, links[target] .. anchor, "", pandoc.Attr("", { "note-link" }))
+				end
+			end, Span = function(el)
 				local note, heading = (el.attributes.title or ""):match("^([^#]*)#(.+)$")
 				local id = heading and (note == "" or note == note_title) and ids[heading:gsub("^.*#", ""):lower()]
 				if id and el.classes:includes("note-link") then
 					return pandoc.Link(el.content, "#" .. id)
+				end
+				local target = (el.attributes.title or ""):gsub("#.*$", "")
+				local page = el.classes:includes("note-link") and links[target]
+				if page then
+					if heading then -- let pandoc name the anchor, as it did on that page
+						local h = pandoc.read("# " .. heading:gsub("^.*#", ""), "gfm").blocks[1]
+						page = page .. (h and h.identifier and "#" .. h.identifier or "")
+					end
+					return pandoc.Link(el.content, page, "", pandoc.Attr("", { "note-link" }))
 				end
 			end })
 			local words, headings = 0, 0

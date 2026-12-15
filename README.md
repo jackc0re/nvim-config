@@ -105,13 +105,16 @@ gruvbox-material, mason-lspconfig.
 | `]m / [m` | next / previous function |
 | `H / L`, `<leader>1`-`9` | previous / next tab, go to tab by number (every open file is a tab) |
 | `<leader>x / X / to` | close tab / close all others / new empty tab |
+| `<leader>oac` | obsidian: carry over unfinished tasks to today |
+| `<leader>oai` | obsidian: add a thought, with the time, to today's Notes |
+| `<leader>oP` | obsidian: paste picture from the Windows clipboard |
 | `<leader>oaw / oah / oan` | obsidian: add work / home / next-day task to today's note |
 | `<leader>ot / oy / od` | obsidian: today / yesterday / recent dailies |
 | `<leader>on / oN / oi` | obsidian: new from template / new blank / insert template |
 | `<leader>oo / os` | obsidian: open note / search text |
 | `<CR> / <BS>` in a note | obsidian: follow link / go back to the note you came from |
-| `<leader>op` | obsidian: preview note in the browser (needs pandoc, else runs it through nix) |
-| `<leader>ou / oU` | obsidian: unfinished tasks in daily notes / all notes |
+| `<leader>op` | obsidian: read note in the browser, links between notes work (needs pandoc, else runs it through nix) |
+| `<leader>ou / oU` | obsidian: unfinished tasks in daily notes / all notes (Ctrl-x ticks them) |
 | `<leader>oS` | obsidian: sync status and recent activity (state is also in the statusline) |
 | `<leader>ov` | obsidian: open link in split |
 | `<leader>om / or` | obsidian: move note to folder / rename note and its links |
