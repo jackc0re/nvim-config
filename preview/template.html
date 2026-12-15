@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only the diagram library may run; anything else inside a note can't -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data:; script-src 'nonce-note-preview'">
+<title>$pagetitle$</title>
+<style>
+$if(highlighting-css)$
+$highlighting-css$
+$endif$
+/* Built into every page, so they needn't be installed. Both are under the SIL Open Font License */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-style: normal; src: url("fonts/IBMPlexSans-Regular.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-style: italic; src: url("fonts/IBMPlexSans-Italic.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-style: normal; src: url("fonts/IBMPlexSans-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: normal; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 600; font-style: normal; src: url("fonts/JetBrainsMono-SemiBold.woff2") format("woff2"); }
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfaf7, #212124);
+  --panel: light-dark(#f1efe9, #2a2a2e);
+  --line: light-dark(#dedad0, #3a3a40);
+  --text: light-dark(#2b2a28, #cfcfd4);
+  --strong: light-dark(#111, #ececf0);
+  --muted: light-dark(#6f6b63, #999);
+  --accent: light-dark(#96580a, #f6c177);
+  --link: light-dark(#1f65ad, #71ade7);
+  --note: light-dark(#7444a8, #c4a7e7);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 2rem; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.7 "IBM Plex Sans", system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 4rem 1.5rem 8rem; overflow-wrap: break-word; }
+h1, h2, h3, h4, h5, h6 { color: var(--strong); font-weight: 600; line-height: 1.25; margin: 2.2em 0 .6em; text-wrap: balance; }
+h1 { font-size: 2.1rem; color: var(--accent); }
+h2 { font-size: 1.5rem; } h3 { font-size: 1.2rem; } h4, h5, h6 { font-size: 1.05rem; }
+main > h1:first-of-type { margin-top: 0; }
+.meta { color: var(--muted); font-size: .875rem; margin: 0 0 1rem; }
+p, ul, ol { margin: 0 0 1.1em; } li > p { margin-bottom: .5em; } li { margin: .25em 0; }
+ul, ol { padding-left: 1.5em; } li > ul, li > ol { margin: .25em 0; }
+strong, b, th { color: var(--strong); font-weight: 600; }
+a { color: var(--link); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+.note-link { color: var(--note); }
+mark { background: light-dark(#ffe9a8, #5a4a22); color: inherit; padding: .05em .2em; border-radius: 3px; }
+img, svg { max-width: 100%; height: auto; border-radius: 6px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2.5em 0; }
+blockquote { margin: 1.5em 0; padding-left: 1.2em; border-left: 3px solid var(--line); color: var(--muted); }
+code, pre { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; font-size: .85em; }
+:not(pre) > code { background: var(--panel); padding: .15em .35em; border-radius: 4px; }
+pre { background: var(--panel); padding: 1rem 1.2rem; border-radius: 8px; overflow-x: auto; line-height: 1.55; }
+pre code { font-size: .8rem; } pre code a { text-decoration: none; }
+.sourceCode, .sourceCode code { background: transparent; color: inherit; } pre.sourceCode { background: var(--panel); }
+code span.kw, code span.cf, code span.im { color: var(--strong); font-weight: 600; }
+code span.dt, code span.st, code span.ch, code span.ss { color: light-dark(#1b6f7a, #9ccfd8); }
+code span.dv, code span.bn, code span.fl, code span.cn { color: light-dark(#b3245a, #eb6f92); }
+code span.co, code span.do { color: var(--accent); font-style: normal; }
+code span.fu { color: var(--link); } code span.op { color: light-dark(#a04a45, #ea9a97); }
+.table { overflow-x: auto; margin: 1.5em 0; }
+table { border-collapse: collapse; font-size: .9rem; line-height: 1.5; }
+th, td { padding: .5em .8em; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } th { color: var(--strong); }
+li:has(> .box), li:has(> p > .box) { list-style: none; margin-left: -1.5em; }
+.box { display: inline-block; width: .85em; height: .85em; margin-right: .6em; border: 1.5px solid var(--muted); border-radius: 3px; vertical-align: -.08em; }
+.box.done { background: light-dark(#3c8a22, #73ca50); border-color: transparent; }
+.callout { --c: var(--link); margin: 1.5em 0; padding: 1em 1.2em; background: var(--panel); border-radius: 8px; }
+.callout > :last-child { margin-bottom: 0; }
+.callout-title { color: var(--c); font-weight: 600; font-size: 1rem; margin-bottom: .4em; }
+.callout.tip, .callout.hint, .callout.success, .callout.check, .callout.done { --c: light-dark(#2f7a18, #73ca50); }
+.callout.warning, .callout.caution, .callout.attention, .callout.question, .callout.faq, .callout.help, .callout.important { --c: var(--accent); }
+.callout.danger, .callout.error, .callout.bug, .callout.failure, .callout.fail { --c: light-dark(#b93a32, #e9807a); }
+.callout.example { --c: var(--note); } .callout.quote, .callout.cite { --c: var(--muted); }
+.app-only { color: var(--muted); font-size: .9rem; }
+nav { font-size: .875rem; line-height: 1.45; } nav ul { list-style: none; padding-left: 0; margin: 0; } nav ul ul { padding-left: 1em; }
+nav li { margin: .45em 0; } nav a { color: var(--muted); text-decoration: none; } nav a:hover { color: var(--accent); }
+nav { margin: 0 0 2.5rem; padding: 1rem 1.2rem; background: var(--panel); border-radius: 8px; }
+@media (min-width: 78rem) {
+  nav { position: fixed; top: 4rem; left: max(1.5rem, calc(50vw - 38rem)); width: 14rem; max-height: calc(100vh - 8rem); overflow-y: auto; background: none; padding: 0; margin: 0; }
+}
+@media print { nav { display: none; } main { max-width: none; padding: 0; } }
+pre.mermaid { text-align: center; }
+</style>
+</head>
+<body>
+<main>
+$if(heading)$<h1>$heading$</h1>$endif$
+<p class="meta">$minutes$ min read · $words$ words</p>
+$if(show-toc)$<nav aria-label="Contents">
+$table-of-contents$
+</nav>$endif$
+$body$
+</main>
+$if(mermaid)$
+<script nonce="note-preview" data-external="1" src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script nonce="note-preview">
+document.querySelectorAll("pre.mermaid").forEach(el => { el.textContent = el.textContent; }); // drop the inner <code>
+mermaid.initialize({ startOnLoad: true, securityLevel: "strict", theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral" });
+</script>
+$endif$
+</body>
+</html>

@@ -275,6 +275,88 @@ function M.capture(section)
 	end)
 end
 
+local function tasks_in(file)
+	local tasks, number = {}, 0
+	for line in io.lines(file) do
+		number = number + 1
+		local mark, text = line:match("^%s*[-*+] %[(.)%] (.*%S)")
+		if mark then
+			local key = text:gsub("%s*✅ %d%d%d%d%-%d%d%-%d%d", ""):gsub("[%[%]]", ""):lower()
+			tasks[#tasks + 1] = { file = file, line = number, text = text, open = mark == " ", key = vim.trim(key) }
+		end
+	end
+	return tasks
+end
+
+-- Unfinished tasks from the daily notes, newest first. Tasks get carried over
+-- from day to day, so each one is listed once, as it stands in its latest note:
+-- if it's ticked there, the older unticked copies don't count.
+local function daily_tasks(journal)
+	local files = vim.fs.find(function(name)
+		return name:match("^%d%d%d%d%-%d%d%-%d%d%.md$") ~= nil
+	end, { path = journal, type = "file", limit = math.huge })
+	table.sort(files, function(a, b)
+		return vim.fs.basename(a) > vim.fs.basename(b)
+	end)
+	local seen, out = {}, {}
+	for _, file in ipairs(files) do
+		local today = {}
+		for _, task in ipairs(tasks_in(file)) do
+			if not seen[task.key] and task.open and not today[task.key] then
+				out[#out + 1] = task
+				task.label = vim.fs.basename(file):sub(1, 10)
+				today[task.key] = true
+			end
+			today[task.key] = today[task.key] or false
+		end
+		for key in pairs(today) do
+			seen[key] = true
+		end
+	end
+	return out
+end
+
+-- Pick from unfinished tasks and jump to the one chosen
+---@param everywhere? boolean all notes instead of just the daily ones
+function M.tasks(everywhere)
+	local vault = tostring(Obsidian.dir)
+	local tasks = daily_tasks(vault .. "/04.Journal")
+	if everywhere then
+		-- Run inside the vault: the folders to skip are relative to it
+		local found = vim.system({
+			"rg", "--files-with-matches", "--sort=path", "-g", "*.md",
+			"-g", "!04.Journal/**", "-g", "!98.Agent/backups/**", "-g", "!99.System/**",
+			[[^\s*[-*+] \[ \] \S]], ".",
+		}, { cwd = vault, text = true }):wait()
+		for file in found.stdout:gmatch("[^\n]+") do
+			file = vim.fs.normalize(vault .. "/" .. file)
+			for _, task in ipairs(tasks_in(file)) do
+				if task.open then
+					task.label = vim.fn.fnamemodify(file, ":t:r")
+					tasks[#tasks + 1] = task
+				end
+			end
+		end
+	end
+	if #tasks == 0 then
+		return vim.notify("No unfinished tasks")
+	end
+	local utils, actions = require("fzf-lua").utils, require("fzf-lua.actions")
+	require("fzf-lua").fzf_exec(vim.tbl_map(function(task)
+		-- The part before the tab is for jumping and isn't shown
+		return ("%s:%d:1:\t%s  %s"):format(task.file, task.line, utils.ansi_codes.yellow(task.label), task.text)
+	end, tasks), {
+		prompt = "> ",
+		previewer = "builtin",
+		actions = { enter = actions.file_edit },
+		fzf_opts = { ["--delimiter"] = "\t", ["--with-nth"] = "2", ["--no-multi"] = true },
+		winopts = {
+			title = everywhere and " Unfinished tasks: all notes " or " Unfinished tasks: daily notes ",
+			preview = { layout = "vertical", vertical = "down:40%" },
+		},
+	})
+end
+
 -- Buffer-local keys, called for every vault note ----------------------------------
 
 function M.attach(buf)
