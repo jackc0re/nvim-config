@@ -113,6 +113,11 @@ return {
 				require("notes").attach(vim.api.nvim_get_current_buf())
 			end,
 		},
+		footer = {
+			format = "{{backlinks}} backlinks  {{words}} words",
+			hl_group = "NotesFooter",
+			separator = "",
+		},
 		ui = { enable = false }, -- render-markdown.nvim does the rendering
 	},
 }

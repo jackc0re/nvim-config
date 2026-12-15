@@ -107,7 +107,16 @@ virtual_text = {
 		-- settings/capabilities of the defaults shipped by nvim-lspconfig.
 		local servers = {
 			bashls = {},
-			marksman = {},
+			marksman = {
+				-- .NET aborts on NixOS because it can't find the ICU library
+				cmd_env = { DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = "1" },
+				-- In an Obsidian vault obsidian.nvim's own server does this job
+				root_dir = function(buf, on_dir)
+					if not vim.fs.root(buf, ".obsidian") then
+						on_dir(vim.fs.root(buf, { ".marksman.toml", ".git" }))
+					end
+				end,
+			},
 			clangd = {},
 			gopls = {},
 			pyright = {},

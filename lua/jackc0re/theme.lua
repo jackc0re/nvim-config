@@ -226,6 +226,32 @@ function M.groups(p)
 	add("@diff.delta", { fg = p.git_modified })
 	add("@none", {})
 
+	-- Markdown notes (render-markdown.nvim + obsidian.nvim): calm, color only
+	-- where it means something. `.markdown*` groups leave LSP docs etc. alone.
+	local headings = { p.fg_accent, p.syn_string, p.syn_func, p.syn_special, p.fg_bright, p.fg_muted }
+	for level, color in ipairs(headings) do
+		add("RenderMarkdownH" .. level, { fg = color, bold = true })
+		add("RenderMarkdownH" .. level .. "Bg", {})
+		add("@markup.heading." .. level .. ".markdown", { fg = color, bold = true })
+	end
+	add("@markup.strong.markdown_inline", { fg = p.fg_bright, bold = true })
+	add("@markup.italic.markdown_inline", { fg = p.fg_bright, italic = true })
+	add("@notes.link.markdown_inline", { fg = p.syn_special, nocombine = true })
+	add("RenderMarkdownBullet", { fg = p.fg_disabled })
+	add("RenderMarkdownUnchecked", { fg = p.fg_muted })
+	add("RenderMarkdownChecked", { fg = p.green })
+	add("NotesTaskDone", { fg = p.fg_disabled })
+	add("RenderMarkdownDash", { fg = p.bg_hover })
+	add("RenderMarkdownQuote", { fg = p.fg_disabled })
+	add("RenderMarkdownTableHead", { fg = p.linenr })
+	add("RenderMarkdownTableRow", { fg = p.linenr })
+	add("RenderMarkdownCode", { bg = p.bg_panel })
+	add("RenderMarkdownCodeInline", { fg = p.syn_operator, bg = p.bg_panel })
+	add("RenderMarkdownCodeInfo", { fg = p.fg_disabled })
+	add("RenderMarkdownInlineHighlight", { fg = p.yellow, bg = p.warning_border })
+	add("NotesProperties", { fg = p.fg_disabled, nocombine = true })
+	add("NotesFooter", { fg = p.fg_disabled })
+
 	-- Help filetype
 	add("helpCommand", { fg = p.syn_string })
 	add("helpExample", { fg = p.fg_muted })

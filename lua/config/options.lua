@@ -54,6 +54,19 @@ vim.schedule(function()
 	vim.opt.clipboard = "unnamedplus"
 end)
 
+-- WSL: shells opened over ssh (Herdr) don't get the Windows PATH, so Neovim can't
+-- find win32yank.exe (clipboard) or explorer.exe (opening web links). Add both folders.
+if vim.fn.has("wsl") == 1 then
+	for exe, dir in pairs({
+		["win32yank.exe"] = "/mnt/c/Program Files/Neovim/bin",
+		["explorer.exe"] = "/mnt/c/Windows",
+	}) do
+		if vim.fn.executable(exe) ~= 1 then
+			vim.env.PATH = vim.env.PATH .. ":" .. dir
+		end
+	end
+end
+
 if vim.fn.has("win32") == 1 and vim.fn.executable("win32yank.exe") ~= 1 then
 	vim.notify(
 		[[
