@@ -44,6 +44,7 @@ return {
 		{ "<leader>om", function() require("notes").move() end, desc = "Obsidian: move note to folder" },
 		{ "<leader>or", "<cmd>Obsidian rename<cr>", desc = "Obsidian: rename note and its links" },
 		{ "<leader>oc", function() require("notes").toggle() end, desc = "Obsidian: toggle checkbox" },
+		{ "<leader>oS", function() require("notes_sync").details() end, desc = "Obsidian: sync status" },
 		{ "<leader>oaw", function() require("notes").capture("Work Tasks") end, desc = "Obsidian: add work task for today" },
 		{ "<leader>oah", function() require("notes").capture("Home Tasks") end, desc = "Obsidian: add home task for today" },
 		{ "<leader>oan", function() require("notes").capture("Next Day Tasks") end, desc = "Obsidian: add next-day task" },

@@ -92,6 +92,8 @@ return {
 			require("nvim-treesitter").install(missing)
 		end
 
+		require("markdown_emphasis").setup()
+
 		-- Treesitter highlighting is on by default in Neovim 0.11+, but make
 		-- it explicit (and disable regex syntax) + use treesitter indentation.
 		vim.api.nvim_create_autocmd("FileType", {

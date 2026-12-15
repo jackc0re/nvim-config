@@ -110,6 +110,7 @@ gruvbox-material, mason-lspconfig.
 | `<leader>on / oN / oi` | obsidian: new from template / new blank / insert template |
 | `<leader>oo / os` | obsidian: open note / search text |
 | `<CR> / <BS>` in a note | obsidian: follow link / go back to the note you came from |
+| `<leader>oS` | obsidian: sync status and recent activity (state is also in the statusline) |
 | `<leader>ov` | obsidian: open link in split |
 | `<leader>om / or` | obsidian: move note to folder / rename note and its links |
 | `<leader>ob / ol / oc` | obsidian: backlinks / links (visual: link selection) / toggle checkbox |

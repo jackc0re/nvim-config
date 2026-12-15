@@ -236,7 +236,6 @@ function M.groups(p)
 	end
 	add("@markup.strong.markdown_inline", { fg = p.fg_bright, bold = true })
 	add("@markup.italic.markdown_inline", { fg = p.fg_bright, italic = true })
-	add("@notes.link.markdown_inline", { fg = p.syn_special, nocombine = true })
 	add("RenderMarkdownBullet", { fg = p.fg_disabled })
 	add("RenderMarkdownUnchecked", { fg = p.fg_muted })
 	add("RenderMarkdownChecked", { fg = p.green })

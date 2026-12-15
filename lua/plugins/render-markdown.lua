@@ -81,7 +81,7 @@ return {
 			},
 			quote = { icon = "▎", repeat_linebreak = true },
 			link = { image = "", email = "", hyperlink = "", wiki = { icon = "" }, custom = no_icons },
-			-- 2, not 3: level 3 would also hide the "_" that our highlight query puts back
+			-- 2, not 3: level 3 would also hide the "<" that stands in for "&lt;" etc.
 			win_options = { conceallevel = { rendered = 2 } },
 			latex = { enabled = false }, -- needs a parser and tools that aren't installed
 			yaml = { enabled = false },
