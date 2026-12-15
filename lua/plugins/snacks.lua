@@ -16,6 +16,27 @@ return {
 		bigfile = { enabled = true },
 		dashboard = { enabled = true },
 		explorer = { enabled = true },
+		-- Images in notes: a popup while the cursor is on the link
+		image = {
+			enabled = true,
+			doc = { inline = false, float = true, max_width = 100, max_height = 30 },
+			math = { enabled = false },
+			-- ![[image.png]] -> the file in the vault's attachments folder
+			resolve = function(file, src)
+				local vault = vim.fs.root(file, ".obsidian")
+				if not vault or src:find("^%a+://") then
+					return
+				end
+				src = src:gsub("[|#].*$", "")
+				local attachments = vault .. "/99.System/Attachments"
+				for _, dir in ipairs({ attachments, vault, vim.fs.dirname(file) }) do
+					if vim.fn.filereadable(dir .. "/" .. src) == 1 then
+						return dir .. "/" .. src
+					end
+				end
+				return vim.fs.find(vim.fs.basename(src), { path = attachments, type = "file" })[1]
+			end,
+		},
 		indent = { enabled = true, animate = { enabled = false } },
 		input = { enabled = true }, -- replaces dressing.nvim
 		notifier = { enabled = true, timeout = 3000 },
@@ -45,6 +66,31 @@ return {
 		-- Notifications
 		{ "<leader>un", function() Snacks.notifier.hide() end, desc = "Dismiss All Notifications" },
 	},
+
+	config = function(_, opts)
+		-- Herdr draws images but needs two workarounds (herdr-app issue #1944):
+		-- it can't open images by file path, and it reports a window of 0x0 pixels.
+		if vim.env.HC_TERMINAL_ID then
+			vim.env.SNACKS_SSH = "1" -- send the image data instead of its path
+		end
+		require("snacks").setup(opts)
+		local terminal = require("snacks.image.terminal")
+		local get_size = terminal.size
+		terminal.size = function()
+			local size = get_size()
+			if size.cell_width > 0 and size.cell_height > 0 then
+				return size
+			end
+			local w, h = 10, 20 -- cell size Herdr reports when asked directly
+			return vim.tbl_extend("force", size, {
+				width = size.columns * w,
+				height = size.rows * h,
+				cell_width = w,
+				cell_height = h,
+				scale = w / 8,
+			})
+		end
+	end,
 
 	init = function()
 		vim.api.nvim_create_autocmd("User", {

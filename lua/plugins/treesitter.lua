@@ -37,15 +37,24 @@ return {
 		local ensure_installed = {
 			"bash",
 			"c",
+			"c_sharp",
+			"cmake",
 			"cpp",
 			"css",
+			"gdscript",
+			"glsl",
 			"go",
 			"html",
+			"ini",
+			"java",
 			"javascript",
 			"json",
 			"lua",
+			"make",
 			"markdown",
 			"markdown_inline",
+			"nix",
+			"powershell",
 			"python",
 			"query",
 			"rust",
@@ -54,8 +63,22 @@ return {
 			"typescript",
 			"vim",
 			"vimdoc",
+			"xml",
 			"yaml",
+			"zig",
 		}
+
+		-- Names used on ``` code blocks in notes -> parser
+		-- (C# and C++ are in after/queries/markdown/injections.scm)
+		for parser, names in pairs({
+			c_sharp = { "csharp", "cs" },
+			bash = { "sh", "shell", "zsh" },
+			make = { "makefile" },
+			json = { "jsonc" },
+			rust = { "rus" },
+		}) do
+			vim.treesitter.language.register(parser, names)
+		end
 
 		-- Only install what's missing (avoid reinstall churn on every startup)
 		local installed = require("nvim-treesitter.config").get_installed()
