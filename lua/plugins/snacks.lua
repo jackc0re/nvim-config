@@ -68,8 +68,9 @@ return {
 	},
 
 	config = function(_, opts)
-		-- Herdr draws images but needs two workarounds (herdr-app issue #1944):
-		-- it can't open images by file path, and it reports a window of 0x0 pixels.
+		-- Herdr draws images but needs three workarounds (herdr-app issue #1944):
+		-- it can't open images by file path, it reports a window of 0x0 pixels,
+		-- and big files (a 3 MB screenshot) leave the popup empty.
 		if vim.env.HC_TERMINAL_ID then
 			vim.env.SNACKS_SSH = "1" -- send the image data instead of its path
 		end
@@ -89,6 +90,34 @@ return {
 				cell_height = h,
 				scale = w / 8,
 			})
+		end
+
+		-- Send big pictures as a small copy that just fills the popup
+		local image = require("snacks.image.image")
+		local send = image.send
+		function image:send()
+			if not vim.env.HC_TERMINAL_ID or self.shrunk or vim.fn.getfsize(self.file) < 500 * 1024 then
+				return send(self)
+			elseif self.shrinking then
+				return
+			end
+			self.shrinking = true
+			local stat = vim.uv.fs_stat(self.file)
+			local key = vim.fn.sha256(self.file .. stat.size .. stat.mtime.sec):sub(1, 16)
+			local small = Snacks.image.config.cache .. "/" .. key .. "-small.png"
+			local function done()
+				self.shrunk = true
+				if vim.fn.getfsize(small) > 0 then
+					self.file = small
+				end
+				send(self)
+			end
+			if vim.uv.fs_stat(small) then
+				return done()
+			end
+			local doc = Snacks.image.config.doc
+			local box = ("%dx%d>"):format(doc.max_width * 10, doc.max_height * 20)
+			vim.system({ "magick", self.file, "-resize", box, "-colors", "256", "png8:" .. small }, {}, vim.schedule_wrap(done))
 		end
 	end,
 
