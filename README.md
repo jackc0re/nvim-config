@@ -103,9 +103,13 @@ gruvbox-material, mason-lspconfig.
 | `af / if / ac / ic / ao` | treesitter textobjects |
 | `<leader>a / A` | swap next / previous parameter |
 | `]m / [m` | next / previous function |
-| `<leader>oo / on / os` | obsidian: quick switch / new note / search |
-| `<leader>ot / od` | obsidian: today's daily / recent dailies |
-| `<leader>ob / oc / ol` | obsidian: backlinks / toggle checkbox / links |
+| `<leader>ot / oy / od` | obsidian: today / yesterday / recent dailies |
+| `<leader>on / oN / oi` | obsidian: new from template / new blank / insert template |
+| `<leader>oo / os` | obsidian: open note / search text |
+| `<CR> / <BS>` in a note | obsidian: follow link / go back to the note you came from |
+| `<leader>oT / ov` | obsidian: open link in new tab / split |
+| `<leader>om / or` | obsidian: move note to folder / rename note and its links |
+| `<leader>ob / ol / oc` | obsidian: backlinks / links (visual: link selection) / toggle checkbox |
 
 ## Setup on a new machine
 
