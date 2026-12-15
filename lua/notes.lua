@@ -1,5 +1,6 @@
 -- Extra note actions on top of obsidian.nvim: follow links with a way back,
--- move a note to another folder, insert a template into an existing note.
+-- move a note to another folder, insert a template into an existing note,
+-- tick tasks with a done date, add tasks to today's note from anywhere.
 -- Keys are set in lua/plugins/obsidian.lua.
 local M = {}
 
@@ -19,7 +20,7 @@ end
 
 local trail = {} -- places links were followed from, newest last
 
----@param cmd? string "edit" (default), "tabedit" or "vsplit"
+---@param cmd? string "edit" (default) or "vsplit"
 function M.follow(cmd)
 	if not require("obsidian.api").cursor_link() then
 		vim.notify("No link under the cursor", vim.log.levels.WARN)
@@ -33,7 +34,7 @@ function M.follow(cmd)
 	require("obsidian.actions").follow_link(nil, { open_strategy = cmd or "edit" })
 end
 
--- Return to the note (and tab/split) the last link was followed from.
+-- Return to the note (and split) the last link was followed from.
 function M.back()
 	while #trail > 0 do
 		local from = table.remove(trail)
@@ -195,6 +196,85 @@ function M.insert_template()
 	})
 end
 
+-- Tasks -------------------------------------------------------------------------
+
+-- Toggle the checkbox on this line. Like the app's Tasks plugin, finishing a
+-- task adds " ✅ 2026-12-15" and reopening it removes that again.
+function M.toggle()
+	require("obsidian.actions").toggle_checkbox()
+	local line = vim.api.nvim_get_current_line()
+	local done = line:match("^%s*[-*+] %[x%]") or line:match("^%s*%d+[.)] %[x%]")
+	local new = line
+	if done and not line:find("✅", 1, true) then
+		local text, block_id = line:match("^(.-)(%s%^[%w-]+)%s*$") -- a ^block-id stays last
+		new = vim.trim((text or line):gsub("^%s+", "")) .. " ✅ " .. os.date("%Y-%m-%d") .. (block_id or "")
+		new = line:match("^%s*") .. new
+	elseif not done then
+		new = line:gsub("%s*✅ %d%d%d%d%-%d%d%-%d%d", "")
+	end
+	if new ~= line then
+		vim.api.nvim_set_current_line(new)
+	end
+end
+
+-- Put a task at the end of a section, or add the section if it's missing.
+---@param lines string[]
+---@return integer start, integer stop, string[] replacement (for nvim_buf_set_lines)
+local function place_task(lines, section, task)
+	local last
+	for i, line in ipairs(lines) do
+		if last then
+			if line:find("^#+%s") or line:find("^%-%-%-+%s*$") then
+				break
+			elseif line:find("%S") then
+				last = i
+			end
+		elseif vim.trim(line) == "## " .. section then
+			last = i
+		end
+	end
+	if not last then
+		return #lines, #lines, { "", "## " .. section, task }
+	elseif lines[last]:find("^%- %[ %]%s*$") then
+		return last - 1, last, { task } -- fill the template's empty checkbox
+	end
+	return last, last, { task }
+end
+
+---@param section string heading in the daily note
+function M.capture(section)
+	vim.ui.input({ prompt = "Add to " .. section }, function(text)
+		text = vim.trim(text or "")
+		if text == "" then
+			return
+		end
+		local note = require("obsidian.daily").today()
+		if not note:exists() then
+			note:write()
+		end
+		local path = tostring(note.path)
+		local open = vim.fn.bufloaded(path) == 1
+		local buf = vim.fn.bufadd(path)
+		vim.fn.bufload(buf)
+		if open then
+			vim.cmd.checktime(buf) -- pick up changes that sync made meanwhile
+		end
+		local unsaved = vim.bo[buf].modified
+		local start, stop, new = place_task(vim.api.nvim_buf_get_lines(buf, 0, -1, false), section, "- [ ] " .. text)
+		vim.api.nvim_buf_set_lines(buf, start, stop, false, new)
+		if unsaved then
+			return vim.notify("Added to " .. section .. ". Today's note has unsaved changes, so save it yourself")
+		end
+		vim.api.nvim_buf_call(buf, function()
+			vim.cmd("silent write")
+		end)
+		if not open then
+			vim.api.nvim_buf_delete(buf, {})
+		end
+		vim.notify("Added to " .. section)
+	end)
+end
+
 -- Buffer-local keys, called for every vault note ----------------------------------
 
 function M.attach(buf)
@@ -202,7 +282,8 @@ function M.attach(buf)
 		if require("obsidian.api").cursor_link() then
 			return "<cmd>lua require('notes').follow()<cr>"
 		end
-		return require("obsidian.actions").smart_action()
+		local action = require("obsidian.actions").smart_action()
+		return action:find("toggle_checkbox") and "<cmd>lua require('notes').toggle()<cr>" or action
 	end, { buffer = buf, expr = true, desc = "Obsidian: follow link / toggle checkbox" })
 	vim.keymap.set("n", "<BS>", M.back, { buffer = buf, desc = "Obsidian: back to previous note" })
 end

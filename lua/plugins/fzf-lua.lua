@@ -5,7 +5,10 @@
 return {
 	"ibhagwan/fzf-lua",
 	dependencies = { "echasnovski/mini.icons" },
-	opts = {},
+	opts = function()
+		-- Every file already opens as a tab, so ctrl-t does the same as enter
+		return { actions = { files = { true, ["ctrl-t"] = require("fzf-lua.actions").file_edit } } }
+	end,
 	keys = {
 		{ "<leader>ff", function() require("fzf-lua").files() end, desc = "Find Files in project directory" },
 		{ "<leader>fg", function() require("fzf-lua").live_grep() end, desc = "Live grep in project directory" },

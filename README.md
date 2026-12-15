@@ -65,7 +65,7 @@ ports/jackc0re/             -- palette ports for non-nvim apps (see its README)
 |----------------|--------|
 | Theme          | **jackc0re** (custom, local) — gruvbox.nvim kept disabled as fallback |
 | Statusline     | lualine.nvim (native theme support) |
-| Tabline        | bufferline.nvim (tabs mode) |
+| Tabline        | bufferline.nvim (one tab per open file) |
 | Picker         | fzf-lua |
 | UI utilities   | snacks.nvim (explorer, dashboard, notifier, input, indent, statuscolumn) |
 | Completion     | blink.cmp (+ emoji & sql sources) |
@@ -103,11 +103,14 @@ gruvbox-material, mason-lspconfig.
 | `af / if / ac / ic / ao` | treesitter textobjects |
 | `<leader>a / A` | swap next / previous parameter |
 | `]m / [m` | next / previous function |
+| `H / L`, `<leader>1`-`9` | previous / next tab, go to tab by number (every open file is a tab) |
+| `<leader>x / X / to` | close tab / close all others / new empty tab |
+| `<leader>oaw / oah / oan` | obsidian: add work / home / next-day task to today's note |
 | `<leader>ot / oy / od` | obsidian: today / yesterday / recent dailies |
 | `<leader>on / oN / oi` | obsidian: new from template / new blank / insert template |
 | `<leader>oo / os` | obsidian: open note / search text |
 | `<CR> / <BS>` in a note | obsidian: follow link / go back to the note you came from |
-| `<leader>oT / ov` | obsidian: open link in new tab / split |
+| `<leader>ov` | obsidian: open link in split |
 | `<leader>om / or` | obsidian: move note to folder / rename note and its links |
 | `<leader>ob / ol / oc` | obsidian: backlinks / links (visual: link selection) / toggle checkbox |
 
