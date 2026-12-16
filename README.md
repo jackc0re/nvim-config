@@ -107,6 +107,7 @@ gruvbox-material, mason-lspconfig.
 | `<leader>x / X / to` | close tab / close all others / new empty tab |
 | `<leader>oac` | obsidian: carry over unfinished tasks to today |
 | `<leader>oai` | obsidian: add a thought, with the time, to today's Notes |
+| `<leader>p` | paste text from the system clipboard (yanks go there by themselves, deletes don't) |
 | `<leader>oP` | obsidian: paste picture from the Windows clipboard |
 | `<leader>oaw / oah / oan` | obsidian: add work / home / next-day task to today's note |
 | `<leader>ot / oy / od` | obsidian: today / yesterday / recent dailies |

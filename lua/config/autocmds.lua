@@ -7,6 +7,19 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 	end,
 })
 
+-- Copy yanks to the system clipboard. Deletes and changes stay inside Neovim,
+-- see the clipboard note in lua/config/options.lua.
+vim.api.nvim_create_autocmd("TextYankPost", {
+	desc = "Copy yanked text to the system clipboard",
+	group = vim.api.nvim_create_augroup("yank-to-system", { clear = true }),
+	callback = function()
+		local event = vim.v.event
+		if event.operator == "y" and event.regname == "" then
+			vim.fn.setreg("+", event.regcontents, event.regtype)
+		end
+	end,
+})
+
 -- Return to last edit position when reopening a file
 vim.api.nvim_create_autocmd("BufReadPost", {
 	desc = "Open file at the last edit position",

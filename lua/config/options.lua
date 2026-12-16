@@ -45,14 +45,10 @@ vim.opt.scrolloff = 10
 -- True colors (required by gruvbox and virtually every modern theme)
 vim.opt.termguicolors = true
 
--- System clipboard sync.
--- NOTE: setting this option resolves the clipboard provider on first use.
--- On Windows, if win32yank.exe is missing Neovim falls back to spawning
--- powershell.exe for every yank/paste (300ms-2s each!). Setting it inside
--- vim.schedule() keeps the provider probe from blocking startup.
-vim.schedule(function()
-	vim.opt.clipboard = "unnamedplus"
-end)
+-- Clipboard: the 'clipboard' option stays empty on purpose. With "unnamedplus"
+-- every x, dd and c starts win32yank.exe and waits for it (~40ms), so holding x
+-- lags. Instead only yanks are copied to the system (lua/config/autocmds.lua),
+-- and <leader>p pastes from it (lua/config/keymaps.lua).
 
 -- WSL: shells opened over ssh (Herdr) don't get the Windows PATH, so Neovim can't
 -- find win32yank.exe (clipboard) or explorer.exe (opening web links). Add both folders.
