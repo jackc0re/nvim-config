@@ -18,6 +18,7 @@ vim.keymap.set("n", "<leader>wx", "<cmd>close<CR>", { desc = "Close current spli
 
 -- Tabs: see lua/plugins/bufferline.lua
 
--- Move lines up/down in visual mode
-vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv", { desc = "Move selection down", silent = true })
-vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv", { desc = "Move selection up", silent = true })
+-- Move lines up/down in visual mode ("x", not "v": that would also catch typing
+-- a capital J or K into a snippet)
+vim.keymap.set("x", "J", ":m '>+1<CR>gv=gv", { desc = "Move selection down", silent = true })
+vim.keymap.set("x", "K", ":m '<-2<CR>gv=gv", { desc = "Move selection up", silent = true })

@@ -39,10 +39,13 @@ vim.opt.splitbelow = true
 vim.opt.list = true
 vim.opt.listchars = { tab = "» ", trail = "⋅", nbsp = "␣" }
 
+-- Delay before other uses of the word under the cursor light up (default: 4s)
+vim.opt.updatetime = 250
+
 -- Context lines around the cursor
 vim.opt.scrolloff = 10
 
--- True colors (required by gruvbox and virtually every modern theme)
+-- True colors (required by virtually every modern theme)
 vim.opt.termguicolors = true
 
 -- Clipboard: the 'clipboard' option stays empty on purpose. With "unnamedplus"

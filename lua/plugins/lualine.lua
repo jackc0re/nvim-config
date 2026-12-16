@@ -1,5 +1,4 @@
--- lualine — statusline with native gruvbox integration
--- (the theme sets `enable.lualine = true`, so theme = "auto" just works)
+-- lualine — statusline; "auto" picks lua/lualine/themes/jackc0re.lua
 return {
 	"nvim-lualine/lualine.nvim",
 	dependencies = { "nvim-tree/nvim-web-devicons" },

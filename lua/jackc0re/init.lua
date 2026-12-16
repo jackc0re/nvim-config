@@ -3,7 +3,7 @@
 local M = {}
 
 M.config = {
-	transparent = false, -- strip backgrounds from editor chrome
+	transparent = true, -- strip backgrounds from editor chrome
 }
 
 ---@param opts? { transparent?: boolean }

@@ -20,7 +20,7 @@ require("lazy").setup({
 		{ import = "plugins" },
 	},
 	-- Colorscheme used while plugins are being installed
-	install = { colorscheme = { "gruvbox", "habamax" } },
+	install = { colorscheme = { "jackc0re", "habamax" } },
 	-- Disable update checks on startup: they hit the network and cause
 	-- lag spikes on Windows. Run :Lazy update manually instead.
 	checker = { enabled = false, notify = false },
