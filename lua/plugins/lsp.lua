@@ -9,7 +9,8 @@ return {
 	dependencies = {
 		-- Installs LSP servers/formatters into stdpath("data")/mason/bin
 		-- (mason's setup() adds that dir to PATH so lspconfig finds them)
-		{ "williamboman/mason.nvim", opts = {} },
+		-- "append": a project's own version of a tool (see config/direnv.lua) wins
+		{ "williamboman/mason.nvim", opts = { PATH = "append" } },
 		{
 			"WhoIsSethDaniel/mason-tool-installer.nvim",
 			opts = {},
@@ -46,9 +47,10 @@ virtual_text = {
 		vim.api.nvim_create_autocmd("LspAttach", {
 			group = vim.api.nvim_create_augroup("user-lsp-attach", { clear = true }),
 			callback = function(event)
+				-- nowait: don't hold "gr" back for Neovim's own gra, grn, ...
 				local map = function(keys, func, desc, mode)
 					mode = mode or "n"
-					vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
+					vim.keymap.set(mode, keys, func, { buffer = event.buf, nowait = true, desc = "LSP: " .. desc })
 				end
 
 				map("gd", require("fzf-lua").lsp_definitions, "[G]oto [D]efinition")
@@ -123,10 +125,12 @@ virtual_text = {
 			ruff = {},
 			-- Rust is handled by rustaceanvim (rustowl was removed: it is NOT
 			-- the Rust LSP, just an optional lifetime-visualization tool)
-			-- C#: official Roslyn LSP. Not a Mason package (removed from the
-			-- registry); it's a dotnet tool. Install/update with:
-			--   dotnet tool install -g roslyn-language-server --prerelease
-			roslyn_ls = {},
+			-- C# and TypeScript: the servers come from the project's own flake
+			-- (templates "csharp" and "node" in ~/nixos), through config/direnv.lua
+			roslyn_ls = {
+				cmd = { "Microsoft.CodeAnalysis.LanguageServer", "--stdio", "--autoLoadProjects" },
+			},
+			ts_ls = {},
 			lua_ls = {
 				settings = {
 					Lua = {
@@ -153,10 +157,6 @@ virtual_text = {
 		-- "bash-language-server". Passing lspconfig names makes mason error
 		-- with `Cannot find package "lua_ls"`.
 		require("mason-tool-installer").setup({
-			registries = {
-				"github:mason-org/mason-registry",
-				"github:Crashdummyy/mason-registry",
-			},
 			ensure_installed = {
 				"bash-language-server", -- bashls
 				"clangd",

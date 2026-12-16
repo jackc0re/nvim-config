@@ -6,6 +6,7 @@ require("config.options")
 require("config.lazy")
 require("config.keymaps")
 require("config.autocmds")
+require("config.direnv").setup()
 
 -- Local colorscheme ported from the Zed theme (see colors/jackc0re.lua).
 -- transparent = true lets the terminal's acrylic/blur show through.
